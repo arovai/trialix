@@ -17,6 +17,10 @@ task: motor
 space: MNI152NLin2009cAsym
 
 # ─── Modeling ─────────────────────────────────────────────────────────────────
+# Use the matching fMRIPrep desc-brain_mask by default. Set true to let Nilearn
+# compute a spatial mask instead. CLI --skip-bold-mask overrides this value.
+skip_bold_mask: false
+
 # Remove volumes inside events of this trial_type (onset <= time < onset + duration).
 # Optional; CLI --censor-trials overrides this value. null disables censoring.
 # censor_trials: consolidatedSleep

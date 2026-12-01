@@ -5,6 +5,8 @@ import re
 from pathlib import Path
 
 import pandas as pd
+import nibabel as nib
+import numpy as np
 from bids import BIDSLayout
 
 logger = logging.getLogger("trialix")
@@ -191,6 +193,56 @@ def find_bold_file(preproc_layout, subject, task, session=None,
 
     logger.debug(f"BOLD file: {files[0]}")
     return files[0]
+
+
+def find_bold_mask(preproc_layout, bold_file):
+    """Find and validate the fMRIPrep brain mask for the selected BOLD file.
+
+    Search the BOLD directory for desc-brain_mask NIfTIs. Match subject,
+    session, task, run, acquisition, contrast agent, reconstruction, direction,
+    space, resolution and density, including absent entities. Echo/part are
+    deliberately not matched: fMRIPrep can share a mask across echoes/parts.
+    Require one 3D, finite, binary, nonempty mask on the exact BOLD voxel grid;
+    do not resample masks or silently fall back to another run or space.
+
+    Returns the absolute mask path and JSON-compatible spatial provenance.
+    Raises FileNotFoundError or ValueError with an explicit opt-out instruction.
+    """
+    bold_path = Path(bold_file).resolve()
+    entities = preproc_layout.parse_file_entities(str(bold_file))
+    match_keys = (
+        'subject', 'session', 'task', 'run', 'acquisition', 'ceagent',
+        'reconstruction', 'direction', 'space', 'resolution', 'density',
+    )
+    candidates = []
+    for path in sorted(bold_path.parent.glob('*_desc-brain_mask.nii*')):
+        if not (path.name.endswith('.nii') or path.name.endswith('.nii.gz')):
+            continue
+        mask_entities = preproc_layout.parse_file_entities(str(path))
+        if all(mask_entities.get(key) == entities.get(key) for key in match_keys):
+            candidates.append(path)
+    hint = "Use --skip-bold-mask (YAML skip_bold_mask: true) for Nilearn automatic masking."
+    if not candidates:
+        raise FileNotFoundError(f"No matching fMRIPrep brain mask for {bold_file}. {hint}")
+    if len(candidates) != 1:
+        raise ValueError(f"Ambiguous brain masks for {bold_file}: {candidates}. {hint}")
+    path = candidates[0]
+    bold = nib.load(str(bold_path))
+    mask = nib.load(str(path))
+    if (len(mask.shape) != 3 or mask.shape != bold.shape[:3]
+            or not np.allclose(mask.affine, bold.affine, rtol=0, atol=1e-5)):
+        raise ValueError(f"Brain mask {path} does not match the BOLD spatial grid. {hint}")
+    data = np.asanyarray(mask.dataobj)
+    if not np.isfinite(data).all() or not np.isin(data, [0, 1]).all() or not data.any():
+        raise ValueError(f"Brain mask {path} must be finite, binary and nonempty. {hint}")
+    return str(path), {
+        'Source': 'fMRIPrep',
+        'MaskFile': str(path),
+        'SkippedBOLDMask': False,
+        'VoxelCount': int(np.count_nonzero(data)),
+        'Shape': list(mask.shape),
+        'Affine': mask.affine.tolist(),
+    }
 
 
 def _normalize_entity(value):

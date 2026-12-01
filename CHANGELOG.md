@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Use the matching fMRIPrep `desc-brain_mask` by default, with strict spatial
+  grid and finite/nonempty/binary validation and explicit ambiguity errors.
+- Add `--skip-bold-mask` / YAML `skip_bold_mask: true` to restore Nilearn
+  automatic masking. CLI overrides YAML; missing masks do not silently fall back.
+- Use the fitted mask explicitly for ordinary statistical-map thresholding as
+  well as GLM and RFT analysis. Record spatial provenance in map/report JSON.
+- Validation is limited to syntax and whitespace, following repository instructions.
+
 ## 0.2.0
 
 ### Participant-level RFT

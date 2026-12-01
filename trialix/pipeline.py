@@ -3,9 +3,12 @@
 import logging
 import time
 
+import numpy as np
+
 from trialix import __version__
 from trialix.bids_utils import (
     find_bold_file,
+    find_bold_mask,
     find_confounds_file,
     find_events_file,
     find_events_file_in_dir,
@@ -125,6 +128,7 @@ def run_pipeline(args):
     log.info(f"  Session:        {config.get('session', 'all')}")
     log.info(f"  Space:          {config.get('space', 'MNI152NLin2009cAsym')}")
     log.info(f"  Conditions:     {config.get('conditions', 'all')}")
+    log.info(f"  Spatial mask:   {'Nilearn automatic' if config['skip_bold_mask'] else 'fMRIPrep brain mask'}")
     log.info(f"  Censor trials:  {config.get('censor_trials', 'disabled')}")
     log.info(f"  Regressors:     {config.get('regressors', 'none')}")
     log.info(f"  Contrasts:      {config.get('contrasts', 'auto')}")
@@ -306,6 +310,14 @@ def _process_subject_session(config, raw_layout, preproc_layout, is_raw,
     bold_entities = preproc_layout.parse_file_entities(bold_file)
     run = bold_entities.get('run')
 
+    mask_file = None
+    spatial_metadata = {'Source': 'Nilearn automatic', 'SkippedBOLDMask': True}
+    if not config.get('skip_bold_mask', False):
+        mask_file, spatial_metadata = find_bold_mask(preproc_layout, bold_file)
+        logger.info(f"  Brain mask (fMRIPrep): {mask_file}")
+    else:
+        logger.info("  Brain mask: Nilearn automatic (fMRIPrep mask skipped)")
+
     # ------------------------------------------------------------------
     # C. Find and load events
     # ------------------------------------------------------------------
@@ -371,6 +383,7 @@ def _process_subject_session(config, raw_layout, preproc_layout, is_raw,
         subject_label=subject,
         model_params=model_params,
         debug=config['debug'],
+        mask_img=mask_file,
     )
 
     design_matrix = None
@@ -388,7 +401,15 @@ def _process_subject_session(config, raw_layout, preproc_layout, is_raw,
             len(censoring_metadata['DriftColumns']),
         )
     flm = fit_model(flm, fit_img, events_df, confounds_df, design_matrix)
-    analysis_metadata = {'TemporalCensoring': censoring_metadata}
+    fitted_mask = flm.masker_.mask_img_
+    # Record the actual analysis mask, including automatic masks on opt-out.
+    spatial_metadata.update({
+        'VoxelCount': int(np.count_nonzero(np.asanyarray(fitted_mask.dataobj))),
+        'Shape': list(fitted_mask.shape),
+        'Affine': fitted_mask.affine.tolist(),
+    })
+    analysis_metadata = {'TemporalCensoring': censoring_metadata,
+                         'SpatialMask': spatial_metadata}
 
     # ------------------------------------------------------------------
     # F. Determine contrasts
@@ -448,6 +469,7 @@ def _process_subject_session(config, raw_layout, preproc_layout, is_raw,
                     else:
                         thresholded, threshold_val = threshold_contrast_map(
                             z_map, alpha=alpha, height_control=hc,
+                            mask_img=fitted_mask,
                         )
                     map_metadata['Thresholding'] = {
                         'Method': hc if hc else 'none',
@@ -485,7 +507,8 @@ def _process_subject_session(config, raw_layout, preproc_layout, is_raw,
             )
         else:
             report = generate_report(flm, contrasts, alpha=alpha, height_control=hc)
-            save_report(report, output_dir, subject, session, task, space)
+            save_report(report, output_dir, subject, session, task, space,
+                        metadata=analysis_metadata)
     except Exception as e:
         logger.warning(f"Report generation failed: {e}")
 

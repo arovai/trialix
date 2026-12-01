@@ -149,10 +149,44 @@ trialix INPUT_DIR OUTPUT_DIR participant [options]
 | `--events-file PATH` | auto | Path to a single global events TSV file (Mode 2). |
 | `--events-dir PATH` | auto | Recursive search root for participant-specific `*_events.tsv` (Mode 2 when `--events-file` is omitted). |
 | `--confounds-file PATH` | auto | Custom confounds TSV file. Default: fMRIPrep output. |
+| `--skip-bold-mask` | false | Skip the default fMRIPrep brain mask and let Nilearn compute a spatial mask. YAML: `skip_bold_mask: true`. |
 | `--conditions COND [COND ...]` | all | Trial types to include from events.tsv. |
 | `--censor-trials TRIAL_TYPE` | disabled | Remove volumes acquired within matching events: `[onset, onset + duration)`. Also configurable as `censor_trials`. |
 | `--regressors REG [REG ...]` | none | Confound regressors (column names from confounds file). |
 | `--contrasts CON [CON ...]` | auto | Contrast definitions (e.g., `"cond1 - cond2"`). |
+
+### Spatial brain masking
+
+By default, Trialix uses fMRIPrep's `*_desc-brain_mask.nii.gz` (or `.nii`)
+alongside the selected preprocessed BOLD image. It matches subject, session,
+task, run, acquisition, contrast agent, reconstruction, phase-encoding direction,
+space, resolution and density, including whether each entity is absent.
+Echo and part are not required to match because a mask may be shared across
+echoes/parts. Multiple matching masks are rejected rather than chosen arbitrarily.
+
+The mask must be 3D, finite, binary, nonempty, and have the same spatial shape
+and affine as BOLD (absolute affine tolerance `1e-5`, no relative tolerance).
+Masks are not resampled. Missing, ambiguous or invalid masks fail the affected
+participant/session with an explanatory error. This default also applies when
+preprocessed data are supplied directly, and changes the previous automatic
+masking behavior.
+
+To opt out, supply `--skip-bold-mask` or set the YAML boolean
+`skip_bold_mask: true`. The CLI flag overrides YAML; its absence leaves the YAML
+value intact. This opt-out restores **Nilearn automatic masking**, not unmasked
+whole-image analysis. With temporal censoring, automatic masking uses the retained
+BOLD volumes; the default fMRIPrep mask remains unchanged by censoring.
+
+```bash
+trialix /data/derivatives/fmriprep /data/output participant \
+    --task motor --events-dir /data/rawdata --skip-bold-mask
+```
+
+The fitted spatial mask defines the GLM analysis region, the FDR/Bonferroni
+thresholding search region, and the RFT search region. Map and report JSON
+sidecars record `SpatialMask`: source, selected file (when supplied), opt-out
+status, fitted voxel count, shape and affine. Temporal censoring continues to
+control volumes independently of the spatial mask.
 
 ### Temporal censoring
 
@@ -412,6 +446,7 @@ PREPROC_PATH/
 │   ├── [ses-SES/]
 │   │   └── func/
 │   │       ├── sub-SUB_[ses-SES_]task-TASK_space-SPACE_desc-preproc_bold.nii.gz
+│   │       ├── sub-SUB_[ses-SES_]task-TASK_space-SPACE_desc-brain_mask.nii.gz
 │   │       └── sub-SUB_[ses-SES_]task-TASK_desc-confounds_timeseries.tsv
 │   └── ...
 └── ...

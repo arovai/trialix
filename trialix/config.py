@@ -7,6 +7,7 @@ import yaml
 
 # Keys that can appear in both CLI and config (CLI overrides config)
 SHARED_KEYS = {
+    'skip_bold_mask',
     'censor_trials',
     'participant_label',
     'task',
@@ -104,6 +105,7 @@ def merge_config(args, config=None):
             merged[key] = config_val
 
     # CLI-only values
+    merged.setdefault('skip_bold_mask', False)
     merged['input_dir'] = args.input_dir
     merged['output_dir'] = args.output_dir
     merged['analysis_level'] = args.analysis_level
@@ -140,6 +142,9 @@ def validate_config(config):
         If required values are missing or invalid.
     """
     from trialix.cli import parse_derivatives_arg
+
+    if not isinstance(config.get('skip_bold_mask', False), bool):
+        raise ValueError("skip_bold_mask must be a YAML boolean (true or false).")
 
     censor_trials = config.get('censor_trials')
     if censor_trials is not None and (

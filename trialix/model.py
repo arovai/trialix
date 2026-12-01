@@ -9,7 +9,7 @@ logger = logging.getLogger("trialix")
 
 
 def build_first_level_model(t_r, subject_label=None, model_params=None,
-                            debug=False):
+                            debug=False, mask_img=None):
     """
     Build a nilearn FirstLevelModel with the given parameters.
 
@@ -24,6 +24,9 @@ def build_first_level_model(t_r, subject_label=None, model_params=None,
         smoothing_fwhm). Missing keys use nilearn defaults.
     debug : bool
         If True, increase nilearn verbosity.
+    mask_img : str, Path, Nifti1Image or None
+        Validated spatial brain mask matching BOLD. None delegates mask
+        computation to Nilearn (pipeline opt-out: --skip-bold-mask).
 
     Returns
     -------
@@ -37,6 +40,7 @@ def build_first_level_model(t_r, subject_label=None, model_params=None,
     verbose = 2 if debug else 0
 
     flm = FirstLevelModel(
+        mask_img=mask_img,
         t_r=t_r,
         slice_time_ref=0.0,
         hrf_model=model_params.get('hrf_model', 'glover'),
@@ -128,7 +132,7 @@ def compute_contrasts(flm, contrasts):
     return results
 
 
-def threshold_contrast_map(z_map, alpha=0.05, height_control=None):
+def threshold_contrast_map(z_map, alpha=0.05, height_control=None, mask_img=None):
     """
     Apply statistical thresholding to a z-score map.
 
@@ -140,6 +144,8 @@ def threshold_contrast_map(z_map, alpha=0.05, height_control=None):
         P-value threshold.
     height_control : str or None
         Correction method: 'fdr', 'bonferroni', or None (uncorrected).
+    mask_img : Niimg-like or None
+        Fitted model mask defining the search region for thresholding.
 
     Returns
     -------
@@ -153,6 +159,7 @@ def threshold_contrast_map(z_map, alpha=0.05, height_control=None):
 
     thresholded_map, threshold_value = threshold_stats_img(
         z_map,
+        mask_img=mask_img,
         alpha=alpha,
         height_control=height_control,
         cluster_threshold=0,

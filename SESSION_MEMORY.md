@@ -1,5 +1,20 @@
 # Trialix session memory
 
+## Default fMRIPrep spatial mask (2026-12-01)
+
+- Default pipeline discovers the matching desc-brain_mask in the selected BOLD
+  directory; matches subject/session/task/run/acquisition/ceagent/reconstruction/
+  direction/space/resolution/density, allowing shared echo/part masks.
+- Require a unique 3D, finite, binary, nonempty mask with matching shape/affine;
+  never silently resample or fall back. Pass mask_img to FirstLevelModel.
+- Opt out with --skip-bold-mask or YAML skip_bold_mask: true; boolean CLI default
+  None preserves YAML precedence and default false uses the fMRIPrep mask.
+- Ordinary thresholding explicitly uses the fitted mask; RFT already does.
+- SpatialMask provenance is written to all map/report JSON sidecars.
+- README, CLI help, docstrings, example YAML and changelog updated.
+- Syntax/whitespace checks only; no tool invocation or unit/integration tests,
+  per INSTRUCTIONS.md. Runtime validation remains for the user.
+
 ## Participant-level RFT integration (2026-11-27)
 
 - Version moves from 0.1.0 to 0.2.0; Python minimum becomes 3.10.

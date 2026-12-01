@@ -303,6 +303,15 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     modeling.add_argument(
+        "--skip-bold-mask",
+        action="store_true",
+        default=None,
+        help="Skip the matching fMRIPrep desc-brain_mask (required by default) "
+             "and let Nilearn compute a spatial mask from the fitted BOLD data. "
+             "Overrides YAML skip_bold_mask.",
+    )
+
+    modeling.add_argument(
         "--confounds-file",
         type=Path,
         metavar="PATH",
