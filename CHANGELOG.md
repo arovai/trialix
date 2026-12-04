@@ -8,7 +8,10 @@
   automatic masking. CLI overrides YAML; missing masks do not silently fall back.
 - Use the fitted mask explicitly for ordinary statistical-map thresholding as
   well as GLM and RFT analysis. Record spatial provenance in map/report JSON.
-- Validation is limited to syntax and whitespace, following repository instructions.
+- Keep threshold sidecars valid when a method returns a non-finite cutoff, and
+  write JSON sidecars atomically so serialization errors cannot leave truncation.
+- Reproduced and verified the FDR-infinity case on one participant; the earlier
+  masking update itself received syntax/whitespace validation only.
 
 ## 0.2.0
 

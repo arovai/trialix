@@ -2,7 +2,9 @@
 
 import json
 import logging
+import math
 import re
+import tempfile
 from pathlib import Path
 
 import nibabel as nib
@@ -177,8 +179,51 @@ def _write_map_metadata(fpath, metadata, **details):
     if metadata is None:
         return
     sidecar = fpath.with_name(fpath.name.removesuffix('.nii.gz') + '.json')
-    with sidecar.open('w') as stream:
-        json.dump({**metadata, **details}, stream, indent=2, allow_nan=False)
+    _write_json_atomically(sidecar, {**metadata, **details})
+
+
+def _write_json_atomically(path, data):
+    """Serialize JSON before replacing a destination, so failures cannot truncate it."""
+    serialized = json.dumps(data, indent=2, allow_nan=False)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode='w',
+            encoding='utf-8',
+            dir=path.parent,
+            prefix=f'.{path.name}.',
+            suffix='.tmp',
+            delete=False,
+        ) as stream:
+            temporary_path = Path(stream.name)
+            stream.write(serialized)
+            stream.write('\n')
+        temporary_path.replace(path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
+def _threshold_metadata(method, alpha, z_threshold):
+    """Build JSON-compatible threshold provenance, including non-finite cutoffs."""
+    threshold = float(z_threshold)
+    metadata = {
+        'Method': method if method else 'none',
+        'Alpha': float(alpha),
+        'TwoSided': True,
+    }
+    if math.isfinite(threshold):
+        metadata['ZThreshold'] = threshold
+    else:
+        metadata['ZThreshold'] = None
+        if math.isnan(threshold):
+            status = 'nan'
+        elif threshold > 0:
+            status = 'positive_infinity'
+        else:
+            status = 'negative_infinity'
+        metadata['ZThresholdStatus'] = status
+    return metadata
 
 
 def save_report(report, output_dir, subject, session, task, space, metadata=None):
@@ -206,8 +251,7 @@ def save_report(report, output_dir, subject, session, task, space, metadata=None
 
     report.save_as_html(str(fpath))
     if metadata is not None:
-        with fpath.with_suffix('.json').open('w') as stream:
-            json.dump(metadata, stream, indent=2, allow_nan=False)
+        _write_json_atomically(fpath.with_suffix('.json'), metadata)
     logger.info(f"  Saved report: {fpath.name}")
     return fpath
 

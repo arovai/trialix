@@ -37,6 +37,7 @@ from trialix.outputs import (
     save_contrast_maps,
     save_report,
     save_thresholded_map,
+    _threshold_metadata,
     write_dataset_description,
 )
 
@@ -471,11 +472,9 @@ def _process_subject_session(config, raw_layout, preproc_layout, is_raw,
                             z_map, alpha=alpha, height_control=hc,
                             mask_img=fitted_mask,
                         )
-                    map_metadata['Thresholding'] = {
-                        'Method': hc if hc else 'none',
-                        'Alpha': float(alpha), 'TwoSided': True,
-                        'ZThreshold': float(threshold_val),
-                    }
+                    map_metadata['Thresholding'] = _threshold_metadata(
+                        hc, alpha, threshold_val,
+                    )
                     save_thresholded_map(
                         thresholded, output_dir, subject, session, task,
                         space, contrast_name, alpha, hc, metadata=map_metadata,

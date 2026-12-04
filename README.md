@@ -237,6 +237,12 @@ operation, excluded model trial type, task-regressor timing strategy, and drift
 settings/columns. Without
 censoring the sidecar records `Enabled: false`.
 
+Threshold sidecars remain valid JSON when a correction method returns a
+non-finite cutoff. In that case `Thresholding.ZThreshold` is `null` and
+`Thresholding.ZThresholdStatus` records `nan`, `positive_infinity`, or
+`negative_infinity`. Sidecars are serialized before being atomically replaced,
+so a serialization failure cannot leave a truncated JSON file.
+
 ### Statistical Thresholding
 
 | Option | Default | Description |
