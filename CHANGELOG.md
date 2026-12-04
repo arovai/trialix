@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - Use the matching fMRIPrep `desc-brain_mask` by default, with strict spatial
   grid and finite/nonempty/binary validation and explicit ambiguity errors.
