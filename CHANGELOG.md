@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Warn about deficient or ill-conditioned fitted design matrices using the
   configurable `design_condition_threshold`, and record diagnostic status in
