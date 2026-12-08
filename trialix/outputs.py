@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import nibabel as nib
+import numpy as np
 
 from trialix import __version__
 
@@ -84,6 +85,17 @@ def build_output_dir(output_dir, subject, session=None):
     return out_dir
 
 
+def _save_float32_image(img, path):
+    """Save scaled image values as float32 without modifying the input image."""
+    with np.errstate(over='raise'):
+        data = np.asarray(img.dataobj, dtype=np.float32)
+    header = img.header.copy()
+    header.set_data_dtype(np.float32)
+    header.set_slope_inter(None, None)
+    float_img = img.__class__(data, img.affine, header=header, extra=img.extra.copy())
+    nib.save(float_img, str(path))
+
+
 def save_contrast_maps(contrast_outputs, output_dir, subject, session, task,
                        space, contrast_name, metadata=None):
     """
@@ -122,7 +134,7 @@ def save_contrast_maps(contrast_outputs, output_dir, subject, session, task,
         fname = f"{prefix}_contrast-{con_label}_desc-{desc}_statmap.nii.gz"
         fpath = out_dir / fname
 
-        nib.save(img, str(fpath))
+        _save_float32_image(img, fpath)
         _write_map_metadata(fpath, metadata, Contrast=contrast_name)
         logger.info(f"  Saved: {fpath.name}")
         saved.append(fpath)
@@ -167,7 +179,7 @@ def save_thresholded_map(thresholded_img, output_dir, subject, session, task,
     fname = f"{prefix}_contrast-{con_label}_desc-{desc}_statmap.nii.gz"
     fpath = out_dir / fname
 
-    nib.save(thresholded_img, str(fpath))
+    _save_float32_image(thresholded_img, fpath)
     _write_map_metadata(fpath, metadata, Contrast=contrast_name,
                         Alpha=alpha, HeightControl=height_control)
     logger.info(f"  Saved thresholded: {fpath.name}")

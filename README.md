@@ -418,6 +418,10 @@ OUTPUT_DIR/
 └── ...
 ```
 
+All statistical NIfTI maps, including thresholded maps, are saved as float32.
+This applies to newly generated outputs; existing integer-encoded maps must be
+regenerated from the analysis inputs to recover precision lost to quantization.
+
 ---
 
 ## Events File Format

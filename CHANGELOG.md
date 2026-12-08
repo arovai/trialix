@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Save unthresholded and thresholded statistical NIfTI maps as float32 instead
+  of inheriting an integer storage datatype from the input image.
+
 ## 0.2.1
 
 - Use the matching fMRIPrep `desc-brain_mask` by default, with strict spatial
