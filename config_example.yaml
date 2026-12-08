@@ -25,6 +25,10 @@ skip_bold_mask: false
 # Optional; CLI --censor-trials overrides this value. null disables censoring.
 # censor_trials: consolidatedSleep
 
+# Warn for fitted design matrices with condition number at or above this value.
+# Rank deficiency and Nilearn regularization also trigger a warning.
+design_condition_threshold: 1000000.0
+
 # Trial types to include in the model (from events.tsv trial_type column).
 # Default: all trial types.
 # conditions:

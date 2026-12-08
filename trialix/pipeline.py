@@ -22,7 +22,13 @@ from trialix.bids_utils import (
 )
 from trialix.cli import Colors, parse_derivatives_arg
 from trialix.censoring import prepare_censored_run
-from trialix.config import load_config, merge_config, validate_config
+from trialix.config import (
+    DEFAULT_DESIGN_CONDITION_THRESHOLD,
+    load_config,
+    merge_config,
+    validate_config,
+)
+from trialix.design_diagnostics import capture_nilearn_regularization, diagnose_design_matrix
 from trialix.logging_setup import setup_logging
 from trialix.rft import prepare_rft_context, threshold_rft_contrast
 from trialix.model import (
@@ -34,6 +40,7 @@ from trialix.model import (
     threshold_contrast_map,
 )
 from trialix.outputs import (
+    save_analysis_summary,
     save_contrast_maps,
     save_report,
     save_thresholded_map,
@@ -390,18 +397,30 @@ def _process_subject_session(config, raw_layout, preproc_layout, is_raw,
     design_matrix = None
     censoring_metadata = {'Enabled': False}
     fit_img = bold_file
+    regularization_stages = []
     if config.get('censor_trials'):
-        fit_img, design_matrix, censoring_metadata = prepare_censored_run(
-            bold_file, events_df, confounds_df, selection_events,
-            config['censor_trials'], flm, events_file,
-        )
+        with capture_nilearn_regularization() as censor_warnings:
+            fit_img, design_matrix, censoring_metadata = prepare_censored_run(
+                bold_file, events_df, confounds_df, selection_events,
+                config['censor_trials'], flm, events_file,
+            )
+        if censor_warnings:
+            regularization_stages.append('censored_design_construction')
         logger.info(
             "Removing intervals of '%s': retained %s/%s volumes; %s drift terms",
             config['censor_trials'], censoring_metadata['RetainedVolumeCount'],
             censoring_metadata['OriginalVolumeCount'],
             len(censoring_metadata['DriftColumns']),
         )
-    flm = fit_model(flm, fit_img, events_df, confounds_df, design_matrix)
+    with capture_nilearn_regularization() as fit_warnings:
+        flm = fit_model(flm, fit_img, events_df, confounds_df, design_matrix)
+    if fit_warnings:
+        regularization_stages.append('model_fit')
+    design_diagnostic = diagnose_design_matrix(
+        flm.design_matrices_[0],
+        config.get('design_condition_threshold', DEFAULT_DESIGN_CONDITION_THRESHOLD),
+        regularization_stages,
+    )
     fitted_mask = flm.masker_.mask_img_
     # Record the actual analysis mask, including automatic masks on opt-out.
     spatial_metadata.update({
@@ -410,7 +429,10 @@ def _process_subject_session(config, raw_layout, preproc_layout, is_raw,
         'Affine': fitted_mask.affine.tolist(),
     })
     analysis_metadata = {'TemporalCensoring': censoring_metadata,
-                         'SpatialMask': spatial_metadata}
+                         'SpatialMask': spatial_metadata,
+                         'DesignMatrix': design_diagnostic}
+    save_analysis_summary(config['output_dir'], subject, session, task, space,
+                          analysis_metadata)
 
     # ------------------------------------------------------------------
     # F. Determine contrasts

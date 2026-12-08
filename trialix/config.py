@@ -1,8 +1,11 @@
 """Configuration loading and merging for Trialix."""
 
+import math
 from pathlib import Path
 
 import yaml
+
+DEFAULT_DESIGN_CONDITION_THRESHOLD = 1000000.0
 
 
 # Keys that can appear in both CLI and config (CLI overrides config)
@@ -94,6 +97,10 @@ def merge_config(args, config=None):
     for key in MODEL_KEYS:
         merged[key] = config.get(key, MODEL_DEFAULTS.get(key))
 
+    merged['design_condition_threshold'] = config.get(
+        'design_condition_threshold', DEFAULT_DESIGN_CONDITION_THRESHOLD
+    )
+
     # Shared keys: CLI overrides config
     for key in SHARED_KEYS:
         cli_val = getattr(args, key, None)
@@ -142,6 +149,23 @@ def validate_config(config):
         If required values are missing or invalid.
     """
     from trialix.cli import parse_derivatives_arg
+
+    threshold = config.get('design_condition_threshold', DEFAULT_DESIGN_CONDITION_THRESHOLD)
+    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
+        raise ValueError(
+            "design_condition_threshold must be a finite number greater than 1."
+        )
+    try:
+        threshold = float(threshold)
+    except OverflowError as exc:
+        raise ValueError(
+            "design_condition_threshold must be a finite number greater than 1."
+        ) from exc
+    if not math.isfinite(threshold) or threshold <= 1:
+        raise ValueError(
+            "design_condition_threshold must be a finite number greater than 1."
+        )
+    config['design_condition_threshold'] = threshold
 
     if not isinstance(config.get('skip_bold_mask', False), bool):
         raise ValueError("skip_bold_mask must be a YAML boolean (true or false).")

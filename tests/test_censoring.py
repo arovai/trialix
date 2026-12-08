@@ -235,8 +235,10 @@ def test_pipeline_subject_events_and_output_provenance(tmp_path, monkeypatch, su
     assert list(flm.design_matrices_[0].columns[:2]) == ['task', 'motion']
     assert 'focus' not in flm.design_matrices_[0]
     sidecars = list((tmp_path / 'output').rglob('*.json'))
-    assert len(sidecars) == 6  # five contrast outputs plus thresholded z map
+    assert len(sidecars) == 7  # six map sidecars plus the analysis summary
     for path in sidecars:
-        meta = json.loads(path.read_text())['TemporalCensoring']
+        data = json.loads(path.read_text())
+        assert data['DesignMatrix']['Status'] in ('valid', 'warning')
+        meta = data['TemporalCensoring']
         assert meta['EventsFile'] == str(event_file)
         assert meta['RetainedVolumeIndices'] == [i for i in range(160) if not int(onset / 2) <= i < int(onset / 2) + 10]

@@ -216,6 +216,16 @@ def _write_json_atomically(path, data):
             temporary_path.unlink(missing_ok=True)
 
 
+def save_analysis_summary(output_dir, subject, session, task, space, metadata):
+    """Save analysis metadata independently of report generation."""
+    out_dir = build_output_dir(output_dir, subject, session)
+    prefix = build_bids_prefix(subject, session, task, space)
+    path = out_dir / f"{prefix}_desc-analysis_summary.json"
+    _write_json_atomically(path, metadata)
+    logger.info("  Saved analysis summary: %s", path.name)
+    return path
+
+
 def _threshold_metadata(method, alpha, z_threshold):
     """Build JSON-compatible threshold provenance, including non-finite cutoffs."""
     threshold = float(z_threshold)

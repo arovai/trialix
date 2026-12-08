@@ -332,6 +332,9 @@ These parameters can only be set in the YAML configuration file and are passed d
 | `high_pass` | `0.01` | High-pass filter cutoff in Hz |
 | `smoothing_fwhm` | `null` | Spatial smoothing FWHM in mm |
 
+Trialix also accepts the config-only `design_condition_threshold` (default
+`1000000.0`); it is not passed to Nilearn.
+
 ---
 
 ## Configuration
@@ -370,7 +373,31 @@ hrf_model: glover
 drift_model: cosine
 high_pass: 0.01
 smoothing_fwhm: 6
+design_condition_threshold: 1000000.0
 ```
+
+### Design matrix diagnostics
+
+After fitting, Trialix checks the fitted design matrix's column rank and
+unscaled condition number. It logs a warning if the matrix lacks full column
+rank, has non-finite values, has a condition number greater than or equal to
+`design_condition_threshold`, or Nilearn warned that it regularized a design
+matrix during construction or fitting. The threshold must be a finite number
+greater than 1. Warnings do not themselves stop the analysis.
+
+The per-participant/session `*_desc-analysis_summary.json` records
+`DesignMatrix.Status` (`valid` or `warning`), dimensions, numerical rank,
+condition number, threshold, warning reasons, and stages where Nilearn
+regularization was reported. It is written after fitting, independently of
+HTML report generation; the same information is included in map and report
+sidecars. A null condition number indicates it was undefined, non-finite, or the
+matrix had more columns than rows.
+
+This checks the fitted matrix, which may already have been regularized by
+Nilearn; the separate warning captures reported regularization, including in an
+intermediate censoring design. Condition numbers depend on regressor scaling.
+`valid` only means these checks did not warn: it does not guarantee contrast
+estimability, good statistical power, or absence of problematic collinearity.
 
 ---
 
@@ -411,6 +438,7 @@ OUTPUT_DIR/
 │   │   ├── sub-01_[ses-SES_]task-TASK_space-SPACE_contrast-CON_desc-effectSize_statmap.nii.gz
 │   │   ├── sub-01_[ses-SES_]task-TASK_space-SPACE_contrast-CON_desc-effectVariance_statmap.nii.gz
 │   │   ├── sub-01_[ses-SES_]task-TASK_space-SPACE_contrast-CON_desc-zScoreThresh*_statmap.nii.gz
+│   │   ├── sub-01_[ses-SES_]task-TASK_space-SPACE_desc-analysis_summary.json
 │   │   └── sub-01_[ses-SES_]task-TASK_space-SPACE_report.html
 │   └── ...
 ├── sub-02/

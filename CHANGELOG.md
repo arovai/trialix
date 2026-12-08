@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Warn about deficient or ill-conditioned fitted design matrices using the
+  configurable `design_condition_threshold`, and record diagnostic status in
+  an analysis summary and output sidecars.
+
 ## 0.2.2
 
 - Save unthresholded and thresholded statistical NIfTI maps as float32 instead
