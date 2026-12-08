@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
 - Save unthresholded and thresholded statistical NIfTI maps as float32 instead
   of inheriting an integer storage datatype from the input image.
+- Real-data test reported successful by the user.
 
 ## 0.2.1
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "trialix"
-version = "0.2.1"
+version = "0.2.2"
 description = "BIDS-based first-level fMRI analysis tool for trial-based designs"
 readme = "README.md"
 requires-python = ">=3.10"
